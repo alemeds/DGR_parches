@@ -12,7 +12,7 @@ st.set_page_config(
     layout="centered",
 )
 
-PRECIO_UNITARIO = 6800
+PRECIO_UNITARIO = 8000
 IMG_DIR = pathlib.Path("images")
 THUMB_SIZE = (320, 320)
 SHEET_NAME = "DGR Colón 2026 — Pedidos"
@@ -111,7 +111,7 @@ st.markdown(
 )
 
 st.markdown(
-    f"**Precio por parche:** `${PRECIO_UNITARIO:,.0f}` pesos · "
+    f"**Precio por parche:** `${PRECIO_UNITARIO:,.0f}` pesos (envío incluido) · "
     "Completá el formulario y te contactamos para coordinar el pago y la entrega."
 )
 
