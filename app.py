@@ -81,7 +81,7 @@ def guardar_pedido(nombre: str, telefono: str, cantidades: dict, total: int, not
         + [cantidades.get(p["id"], 0) for p in PARCHES]
         + [total, notas]
     )
-    sheet.append_row(row, value_input_option="USER_ENTERED")
+    sheet.append_row(row, value_input_option="RAW")
 
 
 def load_thumb(filename: str):
