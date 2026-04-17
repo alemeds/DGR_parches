@@ -3,7 +3,20 @@
     "allow": [
       "Bash(git init *)",
       "Bash(git add *)",
-      "Bash(git commit *)"
+      "Bash(git commit *)",
+      "Bash(git branch *)",
+      "Bash(gh repo *)",
+      "Bash(brew list *)",
+      "Bash(export PATH=\"/opt/homebrew/bin:/usr/local/bin:$PATH\")",
+      "Bash(gh --version)",
+      "Bash(gh auth *)",
+      "Bash(brew install *)",
+      "Bash(wait)",
+      "Read(//opt/**)",
+      "Bash(/usr/local/bin/gh --version)",
+      "Bash(/opt/homebrew/bin/gh --version)",
+      "Read(//usr/local/bin/**)",
+      "Read(//usr/local/Cellar/**)"
     ]
   }
 }

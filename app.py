@@ -1,9 +1,9 @@
 import streamlit as st
 from PIL import Image
-import os
-import csv
-from datetime import datetime
 import pathlib
+from datetime import datetime
+import gspread
+from google.oauth2.service_account import Credentials
 
 # ── Config ──────────────────────────────────────────────────────────────────
 st.set_page_config(
@@ -13,9 +13,10 @@ st.set_page_config(
 )
 
 PRECIO_UNITARIO = 6800
-ORDERS_FILE = "pedidos.csv"
 IMG_DIR = pathlib.Path("images")
 THUMB_SIZE = (320, 320)
+SHEET_NAME = "DGR Colón 2026 — Pedidos"
+SCOPES = ["https://www.googleapis.com/auth/spreadsheets"]
 
 PARCHES = [
     {
@@ -44,35 +45,52 @@ PARCHES = [
     },
 ]
 
+HEADER = (
+    ["Fecha y hora", "Nombre", "Teléfono"]
+    + [p["nombre"] for p in PARCHES]
+    + ["Total ($)", "Notas"]
+)
 
-def load_thumb(filename: str) -> Image.Image | None:
+
+@st.cache_resource
+def get_sheet():
+    creds = Credentials.from_service_account_info(
+        st.secrets["gcp_service_account"], scopes=SCOPES
+    )
+    client = gspread.authorize(creds)
+    try:
+        sheet = client.open(SHEET_NAME).sheet1
+    except gspread.SpreadsheetNotFound:
+        spreadsheet = client.create(SHEET_NAME)
+        spreadsheet.share(st.secrets["sheet_owner_email"], perm_type="user", role="writer")
+        sheet = spreadsheet.sheet1
+        sheet.append_row(HEADER)
+    # Agregar encabezado si la hoja está vacía
+    if sheet.row_count == 0 or sheet.row_values(1) != HEADER:
+        sheet.insert_row(HEADER, 1)
+    return sheet
+
+
+def guardar_pedido(nombre: str, telefono: str, cantidades: dict, total: int, notas: str):
+    sheet = get_sheet()
+    row = (
+        [datetime.now().strftime("%Y-%m-%d %H:%M"), nombre, telefono]
+        + [cantidades.get(p["id"], 0) for p in PARCHES]
+        + [total, notas]
+    )
+    sheet.append_row(row, value_input_option="USER_ENTERED")
+
+
+def load_thumb(filename: str):
     path = IMG_DIR / filename
     if not path.exists():
         return None
     img = Image.open(path).convert("RGB")
     img.thumbnail(THUMB_SIZE, Image.LANCZOS)
-    # Pad a cuadrado exacto para uniformidad
     canvas = Image.new("RGB", THUMB_SIZE, (245, 245, 245))
     offset = ((THUMB_SIZE[0] - img.width) // 2, (THUMB_SIZE[1] - img.height) // 2)
     canvas.paste(img, offset)
     return canvas
-
-
-def guardar_pedido(nombre: str, telefono: str, cantidades: dict, total: int):
-    file_exists = os.path.isfile(ORDERS_FILE)
-    with open(ORDERS_FILE, "a", newline="", encoding="utf-8") as f:
-        writer = csv.writer(f)
-        if not file_exists:
-            writer.writerow(
-                ["timestamp", "nombre", "telefono"]
-                + [p["id"] for p in PARCHES]
-                + ["total"]
-            )
-        writer.writerow(
-            [datetime.now().strftime("%Y-%m-%d %H:%M:%S"), nombre, telefono]
-            + [cantidades.get(p["id"], 0) for p in PARCHES]
-            + [total]
-        )
 
 
 # ── Header ───────────────────────────────────────────────────────────────────
@@ -107,9 +125,9 @@ for i, parche in enumerate(PARCHES):
             st.image(img, use_container_width=True)
         else:
             st.markdown(
-                f"<div style='height:320px; background:#2a2a2a; border-radius:8px;"
-                f" display:flex; align-items:center; justify-content:center;"
-                f" color:#666; font-size:0.85rem;'>imagen no disponible</div>",
+                "<div style='height:320px; background:#2a2a2a; border-radius:8px;"
+                " display:flex; align-items:center; justify-content:center;"
+                " color:#666; font-size:0.85rem;'>imagen no disponible</div>",
                 unsafe_allow_html=True,
             )
         st.markdown(f"**{parche['nombre']}**")
@@ -125,7 +143,7 @@ for i, parche in enumerate(PARCHES):
         )
         cantidades[parche["id"]] = cant
 
-# ── Resumen de precio ─────────────────────────────────────────────────────────
+# ── Resumen ───────────────────────────────────────────────────────────────────
 total_unidades = sum(cantidades.values())
 total_precio = total_unidades * PRECIO_UNITARIO
 
@@ -154,11 +172,20 @@ with col_n:
 with col_t:
     telefono = st.text_input("Número de teléfono / WhatsApp", placeholder="+54 9 351 123-4567")
 
-notas = st.text_area("Notas adicionales (opcional)", placeholder="Dirección, forma de entrega, etc.", height=80)
+notas = st.text_area(
+    "Notas adicionales (opcional)",
+    placeholder="Dirección, forma de entrega, etc.",
+    height=80,
+)
 
 # ── Submit ────────────────────────────────────────────────────────────────────
 st.markdown("")
-enviar = st.button("✅ Confirmar pedido", type="primary", use_container_width=True, disabled=(total_unidades == 0))
+enviar = st.button(
+    "✅ Confirmar pedido",
+    type="primary",
+    use_container_width=True,
+    disabled=(total_unidades == 0),
+)
 
 if enviar:
     errores = []
@@ -166,26 +193,26 @@ if enviar:
         errores.append("Ingresá tu nombre.")
     if not telefono.strip():
         errores.append("Ingresá tu número de teléfono.")
-    if total_unidades == 0:
-        errores.append("Seleccioná al menos un parche.")
 
     if errores:
         for e in errores:
             st.error(e)
     else:
-        guardar_pedido(nombre.strip(), telefono.strip(), cantidades, total_precio)
-        st.success(
-            f"¡Pedido registrado, {nombre.split()[0]}! "
-            f"Te contactamos al {telefono} para coordinar el pago. 🤙"
-        )
-        st.balloons()
-        st.markdown(
-            f"""
-            **Resumen de tu pedido:**
-            {"".join(f"- {PARCHES[i]['nombre']}: {cantidades[p['id']]} unidad{'es' if cantidades[p['id']] > 1 else ''}" + chr(10) for i, p in enumerate(PARCHES) if cantidades[p['id']] > 0)}
-            **Total: `${total_precio:,.0f}` pesos**
-            """
-        )
+        try:
+            guardar_pedido(nombre.strip(), telefono.strip(), cantidades, total_precio, notas.strip())
+            st.success(
+                f"¡Pedido registrado, {nombre.split()[0]}! "
+                f"Te contactamos al {telefono} para coordinar el pago. 🤙"
+            )
+            st.balloons()
+            lineas = "".join(
+                f"- {PARCHES[i]['nombre']}: {cantidades[p['id']]} unidad{'es' if cantidades[p['id']] > 1 else ''}\n"
+                for i, p in enumerate(PARCHES)
+                if cantidades[p["id"]] > 0
+            )
+            st.markdown(f"**Resumen de tu pedido:**\n{lineas}**Total: `${total_precio:,.0f}` pesos**")
+        except Exception as e:
+            st.error(f"Error al guardar el pedido. Intentá de nuevo o contactanos directamente. ({e})")
 
 # ── Footer ────────────────────────────────────────────────────────────────────
 st.markdown(
