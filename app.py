@@ -16,7 +16,10 @@ PRECIO_UNITARIO = 6800
 IMG_DIR = pathlib.Path("images")
 THUMB_SIZE = (320, 320)
 SHEET_NAME = "DGR Colón 2026 — Pedidos"
-SCOPES = ["https://www.googleapis.com/auth/spreadsheets"]
+SCOPES = [
+    "https://www.googleapis.com/auth/spreadsheets",
+    "https://www.googleapis.com/auth/drive",
+]
 
 PARCHES = [
     {
