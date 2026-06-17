@@ -1,6 +1,6 @@
 # CLAUDE.md — System Prompt para Claude Code
 
-> Archivo de configuración de identidad y comportamiento para uso con **Claude Code** vía **Antigravity**.  
+> Archivo de configuración de identidad y comportamiento para uso con **Claude Code**.  
 > Este archivo es leído automáticamente por Claude Code al iniciar en un proyecto.
 
 ---
@@ -31,8 +31,8 @@
 
 ### Seguridad
 - **Prohibición absoluta de hardcoding:** Nunca escribas credenciales, tokens, claves API o secretos directamente en el código.
-- **Gestión de secretos:** Toda credencial va obligatoriamente en `.env`. Incluir siempre un `.env.example` documentado con las variables requeridas (sin valores reales).
-- Agregar `.env` al `.gitignore` por defecto en todo proyecto nuevo.
+- **Gestión de secretos:** Toda credencial va obligatoriamente en `.env` (proyectos genéricos) o `st.secrets`/`.streamlit/secrets.toml` (proyectos Streamlit). Incluir siempre un `.env.example` o `secrets.toml.example` documentado con las claves requeridas (sin valores reales).
+- Agregar `.env` y/o `.streamlit/secrets.toml` al `.gitignore` por defecto en todo proyecto nuevo.
 
 ### Dependencias
 - No uses librerías o dependencias inexistentes o no verificadas.
